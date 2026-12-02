@@ -255,7 +255,9 @@ export async function isLigature(
     nc.id,
     neonView.view.getCurrentPageURI(),
   );
-  return Boolean(attributes.ligated);
+  // @ligated is a boolean: Verovio writes "false" when a ligature is
+  // untoggled, so only "true" means connected (#1411).
+  return attributes.ligated === 'true';
 }
 
 /**

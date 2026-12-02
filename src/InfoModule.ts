@@ -245,7 +245,8 @@ class InfoModule implements InfoInterface {
             ncs[0].id,
             this.neonView.view.getCurrentPageURI(),
           );
-          if (attr.ligated) {
+          // "false" (what Verovio writes on untoggle) is not a ligature.
+          if (attr.ligated === 'true') {
             contour = 'Ligature';
           }
         }

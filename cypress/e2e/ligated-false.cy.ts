@@ -1,0 +1,214 @@
+/**
+ * Square nc@ligated is a boolean, and Verovio writes ligated="false" - not
+ * an absent attribute - when a ligature is untoggled. Both mean the nc's
+ * stand on their own; only "true" connects them.
+ * https://github.com/DDMAL/Neon/issues/1411
+ *
+ * Results are checked by nc xml:id, in the exported MEI and on the page.
+ */
+import { clearNeonDb, readMei } from '../support/neon-mei';
+
+// The two-nc clivis (d3 -> c3) of an unlinked syllable in the Square sample,
+// same pair as toggle-shortcut.cy.ts. Neither nc has @ligated to begin with.
+const FIRST = 'm-a7f25736-be07-49de-8a59-88e2341f5fb3';
+const SECOND = 'm-d8b82058-2d30-4679-8b22-658f937a9888';
+const NEUME = 'm-354f1330-2a4b-45bc-8827-67691bd19d78';
+// A one-nc neume a few syllables on; clicked to start from another selection.
+const ELSEWHERE = 'm-1cfe1774-eddc-4afe-86c4-20840cce9a12';
+
+/** Glyphs Neon draws for a connected pair (see Grouping.isConnected). */
+const CONNECTOR_GLYPH = /E9B[456789ABC]/;
+
+function ligatedOf(doc: Document, id: string): string | null {
+  const nc = Array.from(doc.getElementsByTagName('nc')).find(
+    (el) => el.getAttribute('xml:id') === id,
+  );
+  expect(nc, `nc ${id} in MEI`).to.not.equal(undefined);
+  return nc.getAttribute('ligated');
+}
+
+function expectConnectorDrawn(drawn: boolean): void {
+  cy.get(`#${FIRST} use, #${SECOND} use`).should(($uses) => {
+    const hrefs = $uses.toArray().map((u) => u.getAttribute('xlink:href'));
+    expect(
+      hrefs.some((href) => CONNECTOR_GLYPH.test(href ?? '')),
+      `connector glyph drawn (${hrefs.join(', ')})`,
+    ).to.equal(drawn);
+  });
+}
+
+function click(id: string): void {
+  cy.get(`#${id} use`).first().click({ force: true });
+}
+
+/** Click `id` starting from an unrelated selection; assert only it is selected. */
+function expectSelectsAlone(id: string, other: string): void {
+  click(ELSEWHERE);
+  cy.get(`#${ELSEWHERE}`).should('have.class', 'selected');
+  click(id);
+  cy.get(`#${id}`).should('have.class', 'selected');
+  cy.get(`#${other}`).should('not.have.class', 'selected');
+  cy.get('.nc.selected').should('have.length', 1);
+}
+
+/** Toggle the pair on, then off again; leaves ligated="false" on both. */
+function connectThenUntoggle(): void {
+  click(FIRST);
+  cy.get(`#${FIRST}`).should('have.class', 'selected');
+  cy.get(`#${SECOND} use`)
+    .first()
+    .click({ force: true, metaKey: true, ctrlKey: true });
+  cy.get(`#${FIRST}`).should('have.class', 'selected');
+  cy.get(`#${SECOND}`).should('have.class', 'selected');
+  cy.get('#toggle-ligature').should('contain', 'Toggle').click();
+  expectConnectorDrawn(true);
+  readMei().then((doc) => {
+    expect(ligatedOf(doc, FIRST), 'connected: first').to.equal('true');
+    expect(ligatedOf(doc, SECOND), 'connected: second').to.equal('true');
+  });
+
+  // Clicking either half of a connected pair selects both.
+  click(ELSEWHERE);
+  cy.get(`#${ELSEWHERE}`).should('have.class', 'selected');
+  click(FIRST);
+  cy.get(`#${SECOND}`).should('have.class', 'selected');
+  cy.get('#toggle-ligature').should('contain', 'Untoggle').click();
+  expectConnectorDrawn(false);
+  readMei().then((doc) => {
+    // Verovio's own encoding is kept as is.
+    expect(ligatedOf(doc, FIRST), 'untoggled: first').to.equal('false');
+    expect(ligatedOf(doc, SECOND), 'untoggled: second').to.equal('false');
+  });
+}
+
+/** The exported (sb-based) MEI, as text. */
+function exportedMei(): Cypress.Chainable<string> {
+  return readMei().then((doc) => new XMLSerializer().serializeToString(doc));
+}
+
+/**
+ * Import `mei` as a new Square document through the dashboard and open it.
+ * An exported MEI is sb-based, so opening it goes through convertToVerovio,
+ * which checks every syllable for incomplete obliques.
+ */
+function importAndOpen(mei: string, name: string): void {
+  cy.visit('/dashboard.html', {
+    onBeforeLoad(win) {
+      cy.stub(win, 'open').as('open');
+    },
+  });
+  cy.contains('.document-entry', 'Samples', { timeout: 15000 }).should(
+    'be.visible',
+  );
+  cy.get('#upload-new-doc-button').click();
+  cy.readFile('cypress/fixtures/diva/tile.jpg', null).then((image) => {
+    cy.get('#initial_upload_area').selectFile(
+      [
+        { contents: Cypress.Buffer.from(mei), fileName: `${name}.mei` },
+        { contents: image, fileName: `${name}.jpg` },
+      ],
+      { action: 'drag-drop' },
+    );
+  });
+  cy.get(`input[name="mei_radio_group"][value="${name}.mei"]`).check({
+    force: true,
+  });
+  cy.get(`input[name="image_radio_group"][value="${name}.jpg"]`).check({
+    force: true,
+  });
+  cy.get('#make_pair').click();
+  cy.get('input[name="upload_notation_type"][value="square"]').check({
+    force: true,
+  });
+  cy.get('#upload_button').click();
+  cy.get('#info-badge', { timeout: 30000 }).should('contain', 'Uploaded files');
+  cy.contains('.document-entry', name).dblclick();
+  cy.get('@open').should('have.been.called');
+  cy.get('@open').then((stub) => {
+    const args = (stub as unknown as { args: unknown[][] }).args;
+    cy.visitEditor('/' + String(args[0][0]).replace(/^\.\//, ''));
+  });
+  cy.clickAndExpectClass('#selByNc', 'is-active');
+}
+
+function hoverInfo(): Cypress.Chainable<JQuery<HTMLElement>> {
+  cy.get(`#${NEUME}`).trigger('mouseover', { force: true });
+  return cy.get('#element_info');
+}
+
+describe('Square ligated="false" (#1411)', () => {
+  before(() => clearNeonDb());
+  after(() => clearNeonDb(true));
+
+  beforeEach(() => {
+    cy.clearLocalStorage();
+    cy.visitEditor('/editor.html?manifest=test');
+    cy.clickAndExpectClass('#selByNc', 'is-active');
+  });
+
+  it('untoggled pair: each half selects alone and reads as a clivis', () => {
+    cy.get('#displayInfo').check({ force: true });
+    hoverInfo().should('contain', 'Shape: Clivis');
+
+    connectThenUntoggle();
+
+    expectSelectsAlone(FIRST, SECOND);
+    expectSelectsAlone(SECOND, FIRST);
+    hoverInfo()
+      .should('contain', 'Shape: Clivis')
+      .and('not.contain', 'Ligature');
+
+    // Saved and reopened, the page holds ligated="false" and behaves the same.
+    cy.get('#save').click({ force: true });
+    cy.contains('Saved', { timeout: 15000 }).should('exist');
+    cy.visitEditor('/editor.html?manifest=test');
+    cy.clickAndExpectClass('#selByNc', 'is-active');
+    readMei().then((doc) => {
+      expect(ligatedOf(doc, FIRST), 'reopened: first').to.equal('false');
+      expect(ligatedOf(doc, SECOND), 'reopened: second').to.equal('false');
+    });
+    expectSelectsAlone(FIRST, SECOND);
+    expectSelectsAlone(SECOND, FIRST);
+    hoverInfo()
+      .should('contain', 'Shape: Clivis')
+      .and('not.contain', 'Ligature');
+  });
+
+  it('a lone ligated="false" is not an incomplete oblique', () => {
+    connectThenUntoggle();
+
+    // Delete the second half; the first keeps Verovio's ligated="false".
+    click(ELSEWHERE);
+    cy.get(`#${ELSEWHERE}`).should('have.class', 'selected');
+    click(SECOND);
+    cy.get('.nc.selected').should('have.length', 1);
+    cy.get('#delete').click();
+    cy.get(`#${SECOND}`).should('not.exist');
+    readMei().then((doc) => {
+      expect(ligatedOf(doc, FIRST), 'after delete').to.equal('false');
+    });
+
+    // MEI Actions > Untoggle invalid oblique: nothing to fix.
+    cy.get('#untoggle-invalid-oblique').click({ force: true });
+    cy.contains('No invalid obliques found').should('exist');
+    readMei().then((doc) => {
+      expect(ligatedOf(doc, FIRST), 'after invalid-oblique check').to.equal(
+        'false',
+      );
+    });
+
+    // Exported and opened as a new document: no incomplete-oblique error,
+    // and the nc still selects on its own.
+    exportedMei().then((mei) => importAndOpen(mei, 'ligated-false-1411'));
+    readMei().then((doc) => {
+      expect(ligatedOf(doc, FIRST), 'imported').to.equal('false');
+    });
+    cy.wait(1000);
+    cy.contains('incomplete oblique').should('not.exist');
+    click(ELSEWHERE);
+    cy.get(`#${ELSEWHERE}`).should('have.class', 'selected');
+    click(FIRST);
+    cy.get(`#${FIRST}`).should('have.class', 'selected');
+    cy.get('.nc.selected').should('have.length', 1);
+  });
+});

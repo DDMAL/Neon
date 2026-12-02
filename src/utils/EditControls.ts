@@ -283,10 +283,12 @@ export function initNavbar(neonView: NeonView): void {
         const param = new Array<EditorAction>();
         let ncIdx = 0;
         while (ncIdx < ncs.length) {
-          if (ncs[ncIdx].getAttribute('ligated')) {
+          // Only ligated="true" connects; Verovio writes "false" when a
+          // ligature is untoggled, and that nc stands on its own (#1411).
+          if (ncs[ncIdx].getAttribute('ligated') === 'true') {
             if (
               (ncIdx < ncs.length - 1 &&
-                !ncs[ncIdx + 1].getAttribute('ligated')) ||
+                ncs[ncIdx + 1].getAttribute('ligated') !== 'true') ||
               ncIdx == ncs.length - 1
             ) {
               // If nc is ligated, and the next nc is not
