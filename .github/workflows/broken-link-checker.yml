@@ -14,16 +14,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v2
 
+      # Node 22: Cypress 15 (a devDependency) refuses to install on Node < 20.
       - name: Install Node.js
         uses: actions/setup-node@v2
         with:
-          node-version: 16
+          node-version: 22
 
       - name: Install dependencies
         run: yarn install
 
       - name: Build website
         run: yarn build
+        env:
+          # webpack 4 on Node 17+, same as the Dockerfile
+          NODE_OPTIONS: --openssl-legacy-provider
 
       - name: Setup Simple HTTP Server
         run: |

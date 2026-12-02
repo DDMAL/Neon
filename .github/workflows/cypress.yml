@@ -16,18 +16,20 @@ jobs:
   cypress-run:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      NODE_OPTIONS: --openssl-legacy-provider
     # let's make sure our tests pass on Chrome browser
     name: E2E on Chrome
     steps:
       - uses: actions/checkout@v4
-      # Node 16 is EOL, but it is load-bearing here: webpack 4 uses the legacy
-      # OpenSSL hashing that Node 17+ rejects (ERR_OSSL_EVP_UNSUPPORTED), which
-      # is why the Dockerfile sets NODE_OPTIONS=--openssl-legacy-provider.
-      # Bumping this needs that flag or a webpack 5 migration first.
-      - name: Set Node.js 16
+      # Node 22 (Cypress 15 needs Node 20+). webpack 4 still uses the legacy
+      # OpenSSL hashing that Node 17+ rejects (ERR_OSSL_EVP_UNSUPPORTED), so the
+      # build runs with NODE_OPTIONS=--openssl-legacy-provider (job env above),
+      # the same setting as the Dockerfile.
+      - name: Set Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 16
+          node-version: 22
           cache: yarn
       - uses: cypress-io/github-action@v7.4.4
         with:
