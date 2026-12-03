@@ -273,7 +273,6 @@ export function initNavbar(neonView: NeonView): void {
         const parser = new DOMParser();
         const meiDoc = parser.parseFromString(meiString, 'text/xml');
         const mei = meiDoc.documentElement;
-        const ncs = Array.from(mei.getElementsByTagName('nc'));
 
         let hasInvalidOblique = false;
         const chainAction: EditorAction = {
@@ -281,28 +280,34 @@ export function initNavbar(neonView: NeonView): void {
           param: [],
         };
         const param = new Array<EditorAction>();
-        let ncIdx = 0;
-        while (ncIdx < ncs.length) {
-          // Only ligated="true" connects; Verovio writes "false" when a
-          // ligature is untoggled, and that nc stands on its own (#1411).
-          const ligated = ncs[ncIdx].getAttribute('ligated') === 'true';
-          const pairComplete =
-            ligated && ncs[ncIdx + 1]?.getAttribute('ligated') === 'true';
-          if (ligated && !pairComplete) {
-            // nc is ligated, but the next nc is not, or there is no next nc
-            hasInvalidOblique = true;
-            param.push({
-              action: 'set',
-              param: {
-                elementId: ncs[ncIdx].getAttribute('xml:id'),
-                attrType: 'ligated',
-                attrValue: '',
-              },
-            });
+        // A ligature joins two nc's of the same neume, so each neume is
+        // checked on its own: a lone half at the end of one neume must not
+        // pair with the first nc of the next (#1411).
+        for (const neume of Array.from(mei.getElementsByTagName('neume'))) {
+          const ncs = Array.from(neume.getElementsByTagName('nc'));
+          let ncIdx = 0;
+          while (ncIdx < ncs.length) {
+            // Only ligated="true" connects; Verovio writes "false" when a
+            // ligature is untoggled, and that nc stands on its own.
+            const ligated = ncs[ncIdx].getAttribute('ligated') === 'true';
+            const pairComplete =
+              ligated && ncs[ncIdx + 1]?.getAttribute('ligated') === 'true';
+            if (ligated && !pairComplete) {
+              // nc is ligated, but the next nc is not, or there is no next nc
+              hasInvalidOblique = true;
+              param.push({
+                action: 'set',
+                param: {
+                  elementId: ncs[ncIdx].getAttribute('xml:id'),
+                  attrType: 'ligated',
+                  attrValue: '',
+                },
+              });
+            }
+            // A complete true/true pair is read as one; otherwise move on by
+            // one nc, so the nc after a pair is never skipped.
+            ncIdx += pairComplete ? 2 : 1;
           }
-          // A complete true/true pair is read as one; otherwise move on by
-          // one nc, so the nc after a pair is never skipped.
-          ncIdx += pairComplete ? 2 : 1;
         }
 
         if (!hasInvalidOblique) {

@@ -209,6 +209,45 @@ function importSixNc(name: string): void {
   );
 }
 
+/**
+ * Two neighbouring syllables, cleaned by Untoggle invalid oblique:
+ *
+ *   "he" neume   d3 c3 c3       @ligated false false true   (last one lone)
+ *   "ru" neume   f3 e3          @ligated true true          (complete pair)
+ *
+ * Read as one row of nc's across the page, the lone "true" at the end of
+ * "he" pairs with the first nc of "ru". Only that lone nc should be cleaned.
+ */
+const RU_FIRST = 'm-4110d61e-7ed6-480a-b11f-b8db8d564fc8';
+const RU_SECOND = 'm-6730c975-dedc-4bb2-94d1-9f0670e1534a';
+const HE_LONE = 'm-1411-he-nc3';
+
+function twoSyllableMei(doc: Document): string {
+  const byId = (id: string): Element =>
+    Array.from(doc.getElementsByTagName('*')).find(
+      (el) => el.getAttribute('xml:id') === id,
+    );
+  const second = byId(SECOND);
+  const zone = byId(second.getAttribute('facs').slice(1));
+  const newZone = zone.cloneNode(true) as Element;
+  newZone.setAttribute('xml:id', 'm-1411-he-zone3');
+  for (const attr of ['ulx', 'lrx']) {
+    newZone.setAttribute(attr, String(Number(zone.getAttribute(attr)) + 25));
+  }
+  zone.parentElement.appendChild(newZone);
+  const lone = second.cloneNode(true) as Element;
+  lone.setAttribute('xml:id', HE_LONE);
+  lone.setAttribute('facs', '#m-1411-he-zone3');
+  second.parentElement.appendChild(lone);
+
+  byId(FIRST).setAttribute('ligated', 'false');
+  second.setAttribute('ligated', 'false');
+  lone.setAttribute('ligated', 'true');
+  byId(RU_FIRST).setAttribute('ligated', 'true');
+  byId(RU_SECOND).setAttribute('ligated', 'true');
+  return new XMLSerializer().serializeToString(doc);
+}
+
 describe('Square ligated="false" (#1411)', () => {
   before(() => clearNeonDb());
   after(() => clearNeonDb(true));
@@ -296,5 +335,24 @@ describe('Square ligated="false" (#1411)', () => {
     cy.get('#untoggle-invalid-oblique').click({ force: true });
     cy.contains('No invalid obliques found').should('exist');
     readMei().then((doc) => expectSixLigated(doc, 'after invalid-oblique check'));
+  });
+
+  it('Untoggle invalid oblique: a lone half is not paired across syllables', () => {
+    readMei().then((doc) =>
+      importAndOpen(twoSyllableMei(doc), 'ligated-two-syllables-1411'),
+    );
+    readMei().then((doc) => {
+      expect(ligatedOf(doc, HE_LONE), 'imported: lone half').to.equal('true');
+      expect(ligatedOf(doc, RU_SECOND), 'imported: next pair').to.equal('true');
+    });
+    cy.get('#untoggle-invalid-oblique').click({ force: true });
+    cy.contains('Untoggled invalid obliques').should('exist');
+    readMei().then((doc) => {
+      expect(ligatedOf(doc, FIRST), 'he nc 1').to.equal('false');
+      expect(ligatedOf(doc, SECOND), 'he nc 2').to.equal('false');
+      expect(ligatedOf(doc, HE_LONE), 'he nc 3 (lone)').to.equal(null);
+      expect(ligatedOf(doc, RU_FIRST), 'ru nc 1').to.equal('true');
+      expect(ligatedOf(doc, RU_SECOND), 'ru nc 2').to.equal('true');
+    });
   });
 });
