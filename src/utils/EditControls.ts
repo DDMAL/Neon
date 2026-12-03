@@ -285,27 +285,24 @@ export function initNavbar(neonView: NeonView): void {
         while (ncIdx < ncs.length) {
           // Only ligated="true" connects; Verovio writes "false" when a
           // ligature is untoggled, and that nc stands on its own (#1411).
-          if (ncs[ncIdx].getAttribute('ligated') === 'true') {
-            if (
-              (ncIdx < ncs.length - 1 &&
-                ncs[ncIdx + 1].getAttribute('ligated') !== 'true') ||
-              ncIdx == ncs.length - 1
-            ) {
-              // If nc is ligated, and the next nc is not
-              // Or, nc is ligated, but already at the end (there is no next)\
-              hasInvalidOblique = true;
-              param.push({
-                action: 'set',
-                param: {
-                  elementId: ncs[ncIdx].getAttribute('xml:id'),
-                  attrType: 'ligated',
-                  attrValue: '',
-                },
-              });
-            }
-            ncIdx += 2;
+          const ligated = ncs[ncIdx].getAttribute('ligated') === 'true';
+          const pairComplete =
+            ligated && ncs[ncIdx + 1]?.getAttribute('ligated') === 'true';
+          if (ligated && !pairComplete) {
+            // nc is ligated, but the next nc is not, or there is no next nc
+            hasInvalidOblique = true;
+            param.push({
+              action: 'set',
+              param: {
+                elementId: ncs[ncIdx].getAttribute('xml:id'),
+                attrType: 'ligated',
+                attrValue: '',
+              },
+            });
           }
-          ncIdx += 1;
+          // A complete true/true pair is read as one; otherwise move on by
+          // one nc, so the nc after a pair is never skipped.
+          ncIdx += pairComplete ? 2 : 1;
         }
 
         if (!hasInvalidOblique) {

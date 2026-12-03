@@ -136,6 +136,79 @@ function hoverInfo(): Cypress.Chainable<JQuery<HTMLElement>> {
   return cy.get('#element_info');
 }
 
+/**
+ * Six nc's in one syllable, ligated in pairs, after the first pair was
+ * untoggled:
+ *
+ *   before untoggling  [1 2] [3 4] [5 6]
+ *   after              1 2  [3 4] [5 6]
+ *   @ligated           false false true true true true
+ *
+ * Both complete pairs must be read as pairs; the nc after [3 4] is 5, the
+ * first half of the next pair, not a lone half.
+ */
+const SIX_LIGATED = ['false', 'false', 'true', 'true', 'true', 'true'];
+const SIX_IDS = [FIRST, SECOND, 3, 4, 5, 6].map((n) =>
+  typeof n === 'string' ? n : `m-1411-six-nc${n}`,
+);
+
+/**
+ * Replace the clivis' two nc's with the six above: d3 c3 repeated, each
+ * repeat with its own zone a little further right. Returns the MEI as text.
+ */
+function sixNcMei(doc: Document): string {
+  const byId = (id: string): Element =>
+    Array.from(doc.getElementsByTagName('*')).find(
+      (el) => el.getAttribute('xml:id') === id,
+    );
+  const pair = [byId(FIRST), byId(SECOND)];
+  const neume = pair[0].parentElement;
+  const zones = pair.map((nc) => byId(nc.getAttribute('facs').slice(1)));
+  pair.forEach((nc) => nc.remove());
+
+  SIX_IDS.forEach((id, i) => {
+    const nc = pair[i % 2].cloneNode(true) as Element;
+    nc.setAttribute('xml:id', id);
+    nc.setAttribute('ligated', SIX_LIGATED[i]);
+    if (i >= 2) {
+      const zone = zones[i % 2].cloneNode(true) as Element;
+      const zoneId = `m-1411-six-zone${i + 1}`;
+      const shift = Math.floor(i / 2) * 50;
+      zone.setAttribute('xml:id', zoneId);
+      for (const attr of ['ulx', 'lrx']) {
+        zone.setAttribute(attr, String(Number(zone.getAttribute(attr)) + shift));
+      }
+      zones[i % 2].parentElement.appendChild(zone);
+      nc.setAttribute('facs', `#${zoneId}`);
+    }
+    neume.appendChild(nc);
+  });
+  return new XMLSerializer().serializeToString(doc);
+}
+
+function expectSixLigated(doc: Document, when: string): void {
+  SIX_IDS.forEach((id, i) => {
+    expect(ligatedOf(doc, id), `${when}: nc ${i + 1}`).to.equal(
+      SIX_LIGATED[i],
+    );
+  });
+}
+
+/** Import the six-nc syllable as a new Square document (runs checkOblique). */
+function importSixNc(name: string): void {
+  readMei().then((doc) => importAndOpen(sixNcMei(doc), name));
+  readMei().then((doc) => expectSixLigated(doc, 'imported'));
+  // The connected pairs are drawn as ligatures, the untoggled one is not.
+  cy.get(`#${SIX_IDS[0]} use, #${SIX_IDS[1]} use`).each(($use) => {
+    expect($use.attr('xlink:href')).to.not.match(CONNECTOR_GLYPH);
+  });
+  cy.get(SIX_IDS.slice(2).map((id) => `#${id} use`).join(', ')).each(
+    ($use) => {
+      expect($use.attr('xlink:href')).to.match(CONNECTOR_GLYPH);
+    },
+  );
+}
+
 describe('Square ligated="false" (#1411)', () => {
   before(() => clearNeonDb());
   after(() => clearNeonDb(true));
@@ -210,5 +283,18 @@ describe('Square ligated="false" (#1411)', () => {
     click(FIRST);
     cy.get(`#${FIRST}`).should('have.class', 'selected');
     cy.get('.nc.selected').should('have.length', 1);
+  });
+
+  it('import: an untoggled pair before two ligatures is not an incomplete oblique', () => {
+    importSixNc('ligated-six-import-1411');
+    cy.wait(1000);
+    cy.contains('incomplete oblique').should('not.exist');
+  });
+
+  it('Untoggle invalid oblique: an untoggled pair before two ligatures is left alone', () => {
+    importSixNc('ligated-six-button-1411');
+    cy.get('#untoggle-invalid-oblique').click({ force: true });
+    cy.contains('No invalid obliques found').should('exist');
+    readMei().then((doc) => expectSixLigated(doc, 'after invalid-oblique check'));
   });
 });
