@@ -18,8 +18,13 @@ jobs:
     timeout-minutes: 20
     env:
       NODE_OPTIONS: --openssl-legacy-provider
-    # let's make sure our tests pass on Chrome browser
-    name: E2E on Chrome
+    # let's make sure our tests pass on Chrome browser, for the development
+    # build and for the minified one that is deployed
+    name: E2E on Chrome (${{ matrix.build }})
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [build, 'build:prod']
     steps:
       - uses: actions/checkout@v4
       # Node 22 (Cypress 15 needs Node 20+). webpack 4 still uses the legacy
@@ -33,7 +38,7 @@ jobs:
           cache: yarn
       - uses: cypress-io/github-action@v7.4.4
         with:
-          build: yarn build
+          build: yarn ${{ matrix.build }}
           start: yarn start
           # `yarn start` is a bare http-server with no readiness signal, and the
           # action does not wait implicitly -- without this, Cypress races the
@@ -46,9 +51,23 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: cypress-artifacts
+          name: cypress-artifacts-${{ strategy.job-index }}
           path: |
             cypress/screenshots
             cypress/videos
           if-no-files-found: ignore
           retention-days: 7
+
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    name: Unit tests
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - run: yarn test:unit

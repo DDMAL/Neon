@@ -1,48 +1,56 @@
 import { VerovioMessage, VerovioResponse } from '../src/Types';
-import verovio from '../assets/js/verovio-toolkit-wasm.js'
+// CommonJS bundle without a default export
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const verovio = require('../assets/js/verovio-toolkit-wasm.js');
 
 /**
- * Wrapper to be used during tests when Web Workers are not available.
+ * One toolkit for the whole test file: the WASM module starts up
+ * asynchronously and each toolkit takes a lot of memory. Every test loads its
+ * own page into it. Same options as in src/workers/VerovioWorker.js.
  */
-export default class VerovioWrapper {
-  toolkit;
-  handler: (evt: MessageEvent) => void;
-  constructor () {
-    this.toolkit = new verovio.toolkit();
-    this.toolkit.setOptions({
-      from: 'mei',
+const sharedToolkit = new Promise<any>((resolve) => {
+  verovio.module.onRuntimeInitialized = () => {
+    const toolkit = new verovio.toolkit();
+    toolkit.setOptions({
+      inputFrom: 'mei',
       footer: 'none',
       header: 'none',
       pageMarginLeft: 0,
       pageMarginTop: 0,
       font: 'Bravura',
       useFacsimile: false,
+      svgAdditionalAttribute: ['syllable@precedes', 'syllable@follows'],
     });
+    resolve(toolkit);
+  };
+});
+
+/**
+ * Wrapper to be used during tests when Web Workers are not available.
+ */
+export default class VerovioWrapper {
+  toolkit;
+  private handlers = new Set<(evt: MessageEvent) => void>();
+
+  /** Same contract as a worker's listeners: any number, removed by handler. */
+  addEventListener (_type: string, handler: (evt: MessageEvent) => void): void {
+    this.handlers.add(handler);
+  }
+
+  removeEventListener (_type: string, handler: (evt: MessageEvent) => void): void {
+    this.handlers.delete(handler);
   }
 
   /**
-   * Fake adding an event handler, just save the handler.
-   * @param {string} type - The event to listen to, which is ignored.
-   * @param {function} handler - The handler that will be saved.
-   */
-  addEventListener (_type: string, handler: (MessageEvent) => void): void {
-    this.handler = handler;
-  }
-
-  /**
-   * Fake sending a message and call the handler with the message here.
+   * Handle a message here and pass the response to the listeners.
    * @param {object} message
    */
-  postMessage (message: VerovioMessage): void {
-    const data = this.handleNeonEvent(message);
-    const evt = {
-      data: data,
-      target: {
-        removeEventListener: (): void => {}
-      }
-    };
-
-    this.handler(evt as unknown as MessageEvent);
+  async postMessage (message: VerovioMessage): Promise<void> {
+    this.toolkit = await sharedToolkit;
+    const evt = { data: this.handleNeonEvent(message), target: this };
+    Array.from(this.handlers).forEach((handler) =>
+      handler(evt as unknown as MessageEvent),
+    );
   }
 
   /**

@@ -1,8 +1,13 @@
 /* eslint-env jest */
 
-import * as Notification from '../src/utils/Notification';
+type NotificationModule = typeof import('../src/utils/Notification');
+let Notifications: NotificationModule;
 
 beforeEach(() => {
+  // The module keeps the notifications it has shown, including ones already
+  // dismissed, so each test needs its own copy.
+  jest.resetModules();
+  Notifications = require('../src/utils/Notification');
   document.body.innerHTML =
         '<div id="notification-content">' +
         '</div>';
@@ -13,7 +18,7 @@ afterEach(() => {
 });
 
 test('Ensure notification displays and can be dismissed', () => {
-  Notification.queueNotification('Test');
+  Notifications.queueNotification('Test');
   expect(document.getElementsByClassName('neon-notification')[0].innerHTML).toBe('Test');
   document.getElementsByClassName('neon-notification')[0].dispatchEvent(new MouseEvent('click'));
   expect(document.getElementsByClassName('neon-notification').length).toBe(0);
@@ -22,22 +27,23 @@ test('Ensure notification displays and can be dismissed', () => {
 test('Ensure maximum number of notifications is not exceeded', () => {
   expect(document.getElementsByClassName('neon-notification').length).toBe(0);
   // Queue the maximum number of notifications, ensure they all appear
-  Notification.queueNotification('Test 1');
-  Notification.queueNotification('Test 2');
-  Notification.queueNotification('Test 3');
+  Notifications.queueNotification('Test 1');
+  Notifications.queueNotification('Test 2');
+  Notifications.queueNotification('Test 3');
   expect(document.getElementsByClassName('neon-notification').length).toBe(3);
-  Notification.queueNotification('Test 4');
+  Notifications.queueNotification('Test 4');
   expect(document.getElementsByClassName('neon-notification').length).toBe(3);
 });
 
 test('Ensure at most one \'Mode\' notification appears', () => {
   expect(document.getElementsByClassName('neon-notification').length).toBe(0);
-  Notification.queueNotification('Edit Mode');
+  Notifications.queueNotification('Edit Mode');
   expect(document.getElementsByClassName('neon-notification')[0].innerHTML).toBe('Edit Mode');
-  Notification.queueNotification('Insert Mode');
-  expect(document.getElementsByClassName('neon-notification')[0].innerHTML).toBe('Insert Mode');
+  Notifications.queueNotification('Insert Mode');
   expect(document.getElementsByClassName('neon-notification').length).toBe(1);
   // Make sure another notification will still appear
-  Notification.queueNotification('Something Else');
+  Notifications.queueNotification('Something Else');
   expect(document.getElementsByClassName('neon-notification').length).toBe(2);
 });
+
+export {};

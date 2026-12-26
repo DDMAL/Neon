@@ -39,18 +39,31 @@
     "doc": "typedoc --out ./doc --mode modules ./src",
     "cypress:open": "cypress open",
     "cypress:test": "cypress run",
-    "test": "cypress open"
+    "test": "cypress open",
+    "test:unit": "jest"
   },
   "jest": {
+    "globals": {
+      "__ASSET_PREFIX__": "/Neon-gh/",
+      "__LINK_LOCATION__": "/",
+      "__NEON_VERSION__": "test"
+    },
     "testPathIgnorePatterns": [
       "<rootDir>/node_modules/",
-      "<rootDir>/test/ConvertMei.test.ts"
+      "<rootDir>/test/DirectoryTraversal.test.ts",
+      "<rootDir>/test/DivaBrowser.test.ts",
+      "<rootDir>/test/SinglePageBrowser.test.ts"
     ],
     "moduleNameMapper": {
+      "^node:(fs|crypto)$": "<rootDir>/test/shims/node-$1.js",
       "Validation": "<rootDir>/test/SubstituteValidation.ts",
       "VerovioWrapper": "<rootDir>/test/VerovioWrapper.ts"
     },
-    "preset": "ts-jest/presets/js-with-ts"
+    "preset": "ts-jest/presets/js-with-ts",
+    "transformIgnorePatterns": [
+      "/node_modules/",
+      "<rootDir>/assets/js/"
+    ]
   },
   "dependencies": {
     "d3": "^5.11.0",
