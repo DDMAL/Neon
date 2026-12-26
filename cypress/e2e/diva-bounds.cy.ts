@@ -12,11 +12,7 @@
  * IIIF manifest over the existing CDN-Hsmu 001r / 002r MEI, with a plain
  * tile image.
  *
- * Known limitations (existing, not addressed here):
- * - `getSVGRelCoords` looks for `.active-page > .definition-scale`, which does
- *   not match in Diva, and throws on every staff-mode click. The staff on the
- *   first page is still selected, but staves on the second page cannot be,
- *   so only page 1 is covered.
+ * Known limitation (existing, not addressed here):
  * - Diva's edit mode has no "Download MEI" handler (`initNavbar` is only
  *   called by SingleEditMode), so the MEI cannot be exported here. Edits are
  *   checked where they leave Neon instead: every editor action posted to the
@@ -26,14 +22,6 @@
 import { clearNeonDb } from '../support/neon-mei';
 
 type EditMessage = { action: string; editorAction: unknown };
-
-/** The existing getSVGRelCoords failure described above. */
-function isKnownStaffClickError(err: Error): boolean {
-  return (
-    /reading 'querySelector'/.test(err.message) &&
-    /getSVGRelCoords/.test(String(err.stack))
-  );
-}
 
 function openDiva(): void {
   cy.intercept('GET', '**/samples/manifests/diva-test.jsonld', {
@@ -134,22 +122,12 @@ function lineStart(d: string): [number, number] {
 }
 
 describe('Diva: editing handles and drag bounds', () => {
-  let knownErrors = 0;
-
   beforeEach(() => {
-    cy.on('uncaught:exception', (err) => {
-      if (isKnownStaffClickError(err)) {
-        knownErrors++;
-        return false;
-      }
-      return true;
-    });
     clearNeonDb();
     openDiva();
   });
 
   after(() => {
-    cy.log(`known getSVGRelCoords errors tolerated: ${knownErrors}`);
     clearNeonDb(true);
   });
 
@@ -256,6 +234,45 @@ describe('Diva: editing handles and drag bounds', () => {
       });
     });
     edits().then((e) => expect(e, 'no edit sent').to.have.length(0));
+  });
+
+  it('second page: scrolling makes it active and its own staff is selected', () => {
+    cy.get('#neon-container-0').should('have.class', 'active-page');
+    cy.get('.diva-viewport').then(($viewport) => {
+      $viewport[0].scrollTop = $viewport[0].scrollHeight;
+    });
+    cy.get('#neon-container-1.active-page .staff', { timeout: 15000 }).should(
+      'exist',
+    );
+    cy.get('#neon-container-0').should('not.have.class', 'active-page');
+    cy.wait(1500);
+    selectFirstStaff();
+    cy.get('#neon-container-0 .staff.selected').should('not.exist');
+  });
+
+  it('text boxes: clicking one selects its syl and shows the resize frame', () => {
+    cy.get('#displayBBox').click({ force: true });
+    cy.get('#selByBBox').click({ force: true });
+    cy.get('.active-page .sylTextRect-display').first().click({ force: true });
+    cy.get('.syl.selected').should('have.length', 1);
+    cy.get('#resizeRect').should('have.length', 1);
+  });
+
+  it('display panel: opacity and highlighting work on Diva pages', () => {
+    const setSlider = (id: string, value: number) => {
+      cy.get(id).invoke('val', value).trigger('input', { force: true });
+    };
+    setSlider('#opacitySlider', 0);
+    cy.get('.neon-container').first().should('have.css', 'opacity', '0');
+    setSlider('#opacitySlider', 100);
+    cy.get('.neon-container').first().should('have.css', 'opacity', '1');
+    setSlider('#bgOpacitySlider', 0);
+    cy.get('.diva-viewer-canvas').should('have.css', 'opacity', '0');
+    setSlider('#bgOpacitySlider', 100);
+    cy.get('.diva-viewer-canvas').should('have.css', 'opacity', '1');
+    cy.get('#highlight-button').click({ force: true });
+    cy.get('#highlight-syllable').click({ force: true });
+    cy.get('.active-page .syllable').first().should('have.class', 'highlighted');
   });
 });
 

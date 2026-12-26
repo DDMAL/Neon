@@ -16,11 +16,14 @@ export interface BBox {
 /**
  * Get SVG relative coordinates given clientX and clientY
  * Source: https://stackoverflow.com/questions/29261304
+ *
+ * The page SVG is a child of `.active-page` in SingleView but two levels down
+ * in DivaView (see `getPageSize`), hence the descendant selector.
  */
 export function getSVGRelCoords(clientX: number, clientY: number): Point {
   const pt = new DOMPoint(clientX, clientY);
   const svg = document.querySelector<SVGSVGElement>(
-    '.active-page > .definition-scale',
+    '.active-page .definition-scale',
   );
   const pageMargin = svg.querySelector<SVGGElement>('.page-margin');
 
@@ -38,7 +41,11 @@ export function getSVGRelCoords(clientX: number, clientY: number): Point {
  * based on its staff lines, instead of the SVG element itself.
  */
 export function getStaffIdByCoords(clientX: number, clientY: number): string {
-  const staves = Array.from(document.querySelectorAll<SVGGElement>('.staff'));
+  // Only the active page: DivaView keeps other pages in the DOM, and their
+  // staves use the same coordinate range.
+  const staves = Array.from(
+    document.querySelectorAll<SVGGElement>('.active-page .staff'),
+  );
   const staffBBoxes = staves.map((staff) => getStaffBBox(staff));
 
   // find the staff that the cursor is inside
