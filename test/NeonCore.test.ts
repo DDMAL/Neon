@@ -2,18 +2,11 @@
 import NeonCore from '../src/NeonCore';
 import { EditorAction, NeonManifest, SplitAction } from '../src/Types';
 
-import { mocked } from 'ts-jest/utils';
-
 jest.mock('pouchdb');
 // Loading a full page takes several seconds in jsdom.
 jest.setTimeout(60000);
 
 import * as fs from 'fs';
-import { webcrypto } from 'crypto';
-
-// Message ids are random UUIDs; without `crypto`, which jsdom lacks, they are
-// all the same and replies reach the wrong handler.
-Object.defineProperty(window, 'crypto', { value: webcrypto });
 
 /**
  * Tests whose expected pitches, sizes and ids come from a much older Verovio
@@ -57,12 +50,12 @@ beforeEach(() => {
 });
 
 beforeAll(() => {
-  window.fetch = mocked((_i, _o) => {
+  window.fetch = () => {
     return Promise.resolve({
       ok: true,
       text: (): Promise<string> => { return Promise.resolve(meiData); }
     } as Response);
-  }, true);
+  };
 });
 
 afterAll(async () => {

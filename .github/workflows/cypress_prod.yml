@@ -13,16 +13,11 @@ jobs:
   cypress-run:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      NODE_OPTIONS: --openssl-legacy-provider
     # let's make sure our tests pass on Chrome browser
     name: Scheduled E2E on Chrome
     steps:
       - uses: actions/checkout@v4
-      # Node 22 (Cypress 15 needs Node 20+). webpack 4 still uses the legacy
-      # OpenSSL hashing that Node 17+ rejects (ERR_OSSL_EVP_UNSUPPORTED), so the
-      # build runs with NODE_OPTIONS=--openssl-legacy-provider (job env above),
-      # the same setting as the Dockerfile.
+      # webpack-cli 8 needs Node 22.18 or later.
       - name: Set Node.js 22
         uses: actions/setup-node@v4
         with:

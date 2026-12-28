@@ -70,7 +70,8 @@ if (name) {
   });
 } else {
   const db = new PouchDB('Neon-User-Storage');
-  db.getAttachment(storage, 'manifest').then(blob => {
+  // Attachments are only Buffers in Node.
+  db.getAttachment(storage, 'manifest').then((blob: Blob) => {
     return new window.Response(blob).json();
   }).then(async manifest => {
     const mediaType: string = await new Promise((resolve, reject) => {
