@@ -12,14 +12,11 @@
  * IIIF manifest over the existing CDN-Hsmu 001r / 002r MEI, with a plain
  * tile image.
  *
- * Known limitation (existing, not addressed here):
- * - Diva's edit mode has no "Download MEI" handler (`initNavbar` is only
- *   called by SingleEditMode), so the MEI cannot be exported here. Edits are
- *   checked where they leave Neon instead: every editor action posted to the
- *   Verovio worker is recorded, and the re-rendered staff (drawn by Verovio
- *   from the edited MEI) is compared.
+ * Edits are checked where they leave Neon: every editor action posted to the
+ * Verovio worker is recorded, and the re-rendered staff (drawn by Verovio
+ * from the edited MEI) is compared.
  */
-import { clearNeonDb } from '../support/neon-mei';
+import { clearNeonDb, readMei, staffZone } from '../support/neon-mei';
 
 type EditMessage = { action: string; editorAction: unknown };
 
@@ -119,6 +116,27 @@ function edits(): Cypress.Chainable<EditMessage[]> {
 function lineStart(d: string): [number, number] {
   const [, x, y] = d.match(/^M\s*(-?[\d.]+)[\s,]+(-?[\d.]+)/);
   return [Number(x), Number(y)];
+}
+
+/** Scroll to the last page and wait until it is the one being edited. */
+function goToSecondPage(): void {
+  cy.get('.diva-viewport').then(($viewport) => {
+    $viewport[0].scrollTop = $viewport[0].scrollHeight;
+  });
+  cy.get('#neon-container-1.active-page .staff', { timeout: 15000 }).should(
+    'exist',
+  );
+  cy.wait(1500);
+}
+
+/** Move the active page's first staff left; yields its new first line. */
+function moveFirstStaff(): Cypress.Chainable<string> {
+  selectFirstStaff();
+  return firstLine().then((before) => {
+    dragStaffByUnits(-150, 0);
+    firstLine().should('not.equal', before);
+    return firstLine();
+  });
 }
 
 describe('Diva: editing handles and drag bounds', () => {
@@ -238,14 +256,8 @@ describe('Diva: editing handles and drag bounds', () => {
 
   it('second page: scrolling makes it active and its own staff is selected', () => {
     cy.get('#neon-container-0').should('have.class', 'active-page');
-    cy.get('.diva-viewport').then(($viewport) => {
-      $viewport[0].scrollTop = $viewport[0].scrollHeight;
-    });
-    cy.get('#neon-container-1.active-page .staff', { timeout: 15000 }).should(
-      'exist',
-    );
+    goToSecondPage();
     cy.get('#neon-container-0').should('not.have.class', 'active-page');
-    cy.wait(1500);
     selectFirstStaff();
     cy.get('#neon-container-0 .staff.selected').should('not.exist');
   });
@@ -273,6 +285,62 @@ describe('Diva: editing handles and drag bounds', () => {
     cy.get('#highlight-button').click({ force: true });
     cy.get('#highlight-syllable').click({ force: true });
     cy.get('.active-page .syllable').first().should('have.class', 'highlighted');
+  });
+});
+
+describe('Diva: File menu', () => {
+  beforeEach(() => {
+    clearNeonDb();
+    openDiva();
+  });
+
+  after(() => {
+    clearNeonDb(true);
+  });
+
+  it('Save keeps the edits of every page', () => {
+    moveFirstStaff().then((page1) => {
+      goToSecondPage();
+      moveFirstStaff().then((page2) => {
+        cy.get('#file-saved').should('have.attr', 'alt', 'You have unsaved work');
+        cy.get('#save').click({ force: true });
+        cy.contains('.neon-notification-success', 'Saved').should('exist');
+        cy.get('#file-saved').should('have.attr', 'alt', 'Your work is saved');
+
+        openDiva();
+        firstLine().should('equal', page1);
+        goToSecondPage();
+        firstLine().should('equal', page2);
+      });
+    });
+  });
+
+  it('the "s" key saves', () => {
+    moveFirstStaff().then((moved) => {
+      cy.get('body').trigger('keydown', { key: 's', code: 'KeyS' });
+      cy.contains('.neon-notification-success', 'Saved').should('exist');
+
+      openDiva();
+      firstLine().should('equal', moved);
+    });
+  });
+
+  it('Download MEI gives the active page, with its edits', () => {
+    goToSecondPage();
+    cy.get('.active-page .staff')
+      .first()
+      .invoke('attr', 'id')
+      .then((id) => {
+        readMei().then((before) => {
+          moveFirstStaff();
+          readMei().then((after) => {
+            expect(staffZone(after, id).ulx).to.be.lessThan(
+              staffZone(before, id).ulx,
+            );
+          });
+        });
+      });
+    cy.get('#getmei').should('have.attr', 'download').and('match', /\.mei$/);
   });
 });
 
