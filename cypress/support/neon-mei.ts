@@ -36,7 +36,11 @@ export function readMei(): Cypress.Chainable<Document> {
     })
     .then(($link) => {
       const base64 = $link.attr('href').split(',')[1];
-      return new DOMParser().parseFromString(atob(base64), 'text/xml');
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      return new DOMParser().parseFromString(
+        new TextDecoder().decode(bytes),
+        'text/xml',
+      );
     });
 }
 

@@ -12,6 +12,7 @@ import {
   NeonManifest,
   VerovioMessage,
 } from './Types';
+import { meiToDataUri, readMei } from './utils/MeiDataUri';
 import { uuidv4 } from './utils/random';
 
 import PouchDB from 'pouchdb';
@@ -254,7 +255,7 @@ class NeonCore {
             .fetch(annotation.body)
             .then((response) => {
               if (response.ok) {
-                return response.text();
+                return readMei(annotation.body, response);
               } else {
                 throw new Error(response.statusText);
               }
@@ -675,18 +676,16 @@ class NeonCore {
               if (response.ok) {
                 uri = this.annotations[index].body;
               } else {
-                uri =
-                  'data:application/mei+xml;base64,' + window.btoa(value.mei);
+                uri = meiToDataUri(value.mei);
               }
             })
             .catch((err) => {
               console.error(err);
               console.warn('Falling back to data URI');
-              uri =
-                'data:application/mei+xml;base64,' + window.btoa(value.mei);
+              uri = meiToDataUri(value.mei);
             });
         } else {
-          uri = 'data:application/mei+xml;base64,' + window.btoa(value.mei);
+          uri = meiToDataUri(value.mei);
         }
         // Update URI in annotations, database
         this.annotations[index].body = uri;

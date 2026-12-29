@@ -3,6 +3,7 @@ import NeonView from '../NeonView';
 import { convertToNeon } from './ConvertMei';
 import { EditorAction } from '../Types';
 import { getSettings } from './LocalSettings';
+import { meiToDataUri } from './MeiDataUri';
 
 /**
  * Set top navbar event listeners.
@@ -49,9 +50,9 @@ export function initNavbar(neonView: NeonView): void {
   document.getElementById('getmei').addEventListener('click', () => {
     const uri = neonView.view.getCurrentPageURI();
     neonView.getPageMEI(uri).then((mei) => {
-      const data =
-        'data:application/mei+xml;base64,' +
-        window.btoa(convertToNeon(mei, getSettings().notationType));
+      const data = meiToDataUri(
+        convertToNeon(mei, getSettings().notationType),
+      );
       document.getElementById('getmei').setAttribute('href', data);
       document
         .getElementById('getmei')
