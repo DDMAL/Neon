@@ -75,6 +75,19 @@ function storedNotationType(sample: Sample): Cypress.Chainable<string> {
 
 function open(sample: Sample): void {
   cy.visitEditor(`/editor.html?manifest=${sample.manifest}`);
+  // A Hufnagel page renders a second time, once its font is loaded. Wait until
+  // the SVG has stayed the same for a while, or `switchTo` takes that render
+  // for the one it is waiting for.
+  let svg: Element;
+  let since: number;
+  cy.document().should((doc) => {
+    const current = doc.querySelector('svg.neon-container.active-page');
+    if (current !== svg) {
+      svg = current;
+      since = Date.now();
+    }
+    expect(Date.now() - since, 'ms without a render').to.be.greaterThan(1000);
+  });
 }
 
 function switchTo(type: 'square' | 'hufnagel'): void {
