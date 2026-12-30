@@ -1,7 +1,7 @@
 import NeonView from '../NeonView';
 import { DragAction, EditorAction } from '../Types';
 import * as d3 from 'd3';
-import { isOutOfSVGBounds, getContentBounds } from './Coordinates';
+import { D3Drag, isOutOfSVGBounds, getContentBounds } from './Coordinates';
 import { queueNotification } from './Notification';
 import { selectAll, selectBBox, selectStaff } from './SelectTools';
 
@@ -14,7 +14,6 @@ class DragHandler {
   private dragStartCoords: [number, number] = [-1, -1];
   private resetToAction: (
     selection: d3.Selection<d3.BaseType, unknown, HTMLElement, unknown>,
-    args: unknown[],
   ) => void;
 
   private dx: number;
@@ -33,11 +32,11 @@ class DragHandler {
    */
   dragInit(): void {
     // Drag effects
-    function dragStarted(): void {
-      this.dragStartCoords = [d3.event.x, d3.event.y];
+    function dragStarted(event: D3Drag): void {
+      this.dragStartCoords = [event.x, event.y];
       this.dx = 0;
       this.dy = 0;
-      const target = d3.event.sourceEvent.target;
+      const target = event.sourceEvent.target;
       if (target.classList.contains('staff')) {
         d3.select(this.selector).call(dragBehaviour);
       }
@@ -70,9 +69,9 @@ class DragHandler {
     );
   }
 
-  dragging(): void {
-    this.dx = d3.event.x - this.dragStartCoords[0];
-    this.dy = d3.event.y - this.dragStartCoords[1];
+  dragging(event: D3Drag): void {
+    this.dx = event.x - this.dragStartCoords[0];
+    this.dy = event.y - this.dragStartCoords[1];
 
     this.moveElements(this.selection, this.dx, this.dy);
 
@@ -214,7 +213,6 @@ class DragHandler {
   resetTo(
     reset: (
       selection: d3.Selection<d3.BaseType, unknown, HTMLElement, unknown>,
-      args: unknown[],
     ) => void,
   ): void {
     this.resetToAction = reset;

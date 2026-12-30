@@ -1,6 +1,9 @@
-import * as d3 from 'd3';
 import { setSettings } from '../utils/LocalSettings';
 import { applyHandleSizes } from '../utils/EditHandles';
+import { D3Drag } from '../utils/Coordinates';
+
+/** What the page can be panned with: a drag, two fingers or the wheel. */
+type PanEvent = D3Drag | TouchEvent | WheelEvent;
 
 export class ViewBox {
   // vieBox attribute of an SVG viewport:
@@ -167,48 +170,48 @@ export class ZoomHandler {
     applyHandleSizes();
   }
 
-  startDrag(): void {
+  startDrag(event: PanEvent): void {
     const group = document.getElementById(
       'svg_group',
     ) as unknown as SVGSVGElement;
     this.dragCoordinates = group.createSVGPoint();
-    if (d3.event.type === 'touchstart') {
+    if ('touches' in event) {
       // If drag is triggered by a touch event
-      this.dragCoordinates.x = d3.event.touches[0].screenX;
-      this.dragCoordinates.y = d3.event.touches[0].screenY;
+      this.dragCoordinates.x = event.touches[0].screenX;
+      this.dragCoordinates.y = event.touches[0].screenY;
     } else {
       // Otherwise triggered by a mouse click
-      this.dragCoordinates.x = d3.event.x;
-      this.dragCoordinates.y = d3.event.y;
+      this.dragCoordinates.x = event.x;
+      this.dragCoordinates.y = event.y;
     }
 
     this.matrix = group.getScreenCTM().inverse();
   }
 
-  dragging(): void {
+  dragging(event: PanEvent): void {
     const group = document.getElementById(
       'svg_group',
     ) as unknown as SVGSVGElement;
     const newCoordinates = group.createSVGPoint();
     // Same kind of checking as in startDrag
-    if (d3.event.type === 'touchmove') {
-      newCoordinates.x = d3.event.touches[0].screenX;
-      newCoordinates.y = d3.event.touches[0].screenY;
-    } else if (d3.event.type === 'wheel' && d3.event.shiftKey === false) {
+    if ('touches' in event) {
+      newCoordinates.x = event.touches[0].screenX;
+      newCoordinates.y = event.touches[0].screenY;
+    } else if ('deltaX' in event && !event.shiftKey) {
       if (this.matrix === undefined) {
         this.matrix = group.getScreenCTM().inverse();
       }
       if (this.dragCoordinates === undefined) {
         this.dragCoordinates = group.createSVGPoint();
       }
-      this.dragCoordinates.x = d3.event.x;
-      this.dragCoordinates.y = d3.event.y;
-      newCoordinates.x = this.dragCoordinates.x - d3.event.deltaX;
-      newCoordinates.y = this.dragCoordinates.y - d3.event.deltaY;
-      d3.event.preventDefault();
+      this.dragCoordinates.x = event.x;
+      this.dragCoordinates.y = event.y;
+      newCoordinates.x = this.dragCoordinates.x - event.deltaX;
+      newCoordinates.y = this.dragCoordinates.y - event.deltaY;
+      event.preventDefault();
     } else {
-      newCoordinates.x = d3.event.x;
-      newCoordinates.y = d3.event.y;
+      newCoordinates.x = event.x;
+      newCoordinates.y = event.y;
     }
     const newTransform = newCoordinates.matrixTransform(this.matrix);
     const dragTransform = this.dragCoordinates.matrixTransform(this.matrix);
@@ -219,16 +222,15 @@ export class ZoomHandler {
     this.dragCoordinates = newCoordinates;
   }
 
-  scrollZoom(): void {
-    if (d3.event.type !== 'wheel') return;
-    if (!d3.event.shiftKey) {
-      this.dragging();
+  scrollZoom(event: WheelEvent): void {
+    if (!event.shiftKey) {
+      this.dragging(event);
       return;
     }
     const slider = document.getElementById('zoomSlider') as HTMLInputElement;
     this.setViewBox();
     const k = this.viewBox.getZoom();
-    let newK = k - d3.event.deltaX / 100;
+    let newK = k - event.deltaX / 100;
     if (newK < parseInt(slider.getAttribute('min')) / 100) newK = 0.25;
     if (newK > parseInt(slider.getAttribute('max')) / 100) newK = 4;
     this.zoomTo(newK);

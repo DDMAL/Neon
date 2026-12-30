@@ -49,6 +49,7 @@
       "__NEON_VERSION__": "test"
     },
     "moduleNameMapper": {
+      "^d3$": "<rootDir>/node_modules/d3/dist/d3.min.js",
       "Validation": "<rootDir>/test/SubstituteValidation.ts",
       "VerovioWrapper": "<rootDir>/test/VerovioWrapper.ts"
     },
@@ -60,7 +61,7 @@
     "testEnvironment": "jsdom"
   },
   "dependencies": {
-    "d3": "^5.11.0",
+    "d3": "^7.9.2",
     "debug": "^4.3.4",
     "diva.js": "github:DDMAL/diva.js#5f530483f653db68af1cbb92bc8cc967b51763c3",
     "events": "^3.0.0",
@@ -71,7 +72,7 @@
     "vkbeautify": "^0.99.3"
   },
   "devDependencies": {
-    "@types/d3": "^5.11.0",
+    "@types/d3": "^7.4.3",
     "@types/diva.js": "^6.0.1",
     "@types/jest": "^30.0.0",
     "@types/pouchdb": "^6.4.0",

@@ -1,9 +1,28 @@
+import * as d3 from 'd3';
 import { getStaffBBox } from './SelectTools';
 import { isHandle } from './EditHandles';
 
 export interface Point {
   x: number;
   y: number;
+}
+
+/** The event a d3 drag behaviour passes to its listeners. */
+export type D3Drag = d3.D3DragEvent<Element, unknown, unknown>;
+
+/**
+ * Position of a d3 drag event relative to `node`. For touches this is the
+ * finger that moved, which `d3.pointer` does not work out itself.
+ */
+export function getDragPointer(
+  event: D3Drag,
+  node: Element,
+): [number, number] {
+  const source: MouseEvent | TouchEvent = event.sourceEvent;
+  return d3.pointer(
+    'changedTouches' in source ? source.changedTouches[0] : source,
+    node,
+  );
 }
 
 export interface BBox {
