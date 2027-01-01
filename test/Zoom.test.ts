@@ -1,5 +1,3 @@
-/* eslint-env jest */
-
 import { ViewBox } from '../src/SingleView/Zoom';
 
 test('Check ViewBox constructor', () => {

@@ -1,4 +1,3 @@
-/* eslint-env jest */
 import NeonCore from '../src/NeonCore';
 import { EditorAction, NeonManifest, SplitAction } from '../src/Types';
 

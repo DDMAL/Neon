@@ -1,5 +1,3 @@
-/* eslint-env jest */
-
 type NotificationModule = typeof import('../src/utils/Notification');
 let Notifications: NotificationModule;
 

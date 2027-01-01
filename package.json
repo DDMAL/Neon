@@ -36,7 +36,7 @@
     "build:prod": "rm -rf deployment/server/Neon-gh && webpack --config webpack.config.js --mode production && cp -R assets src/workers deployment/server/Neon-gh",
     "bundle:pages": "rm -rf dist/Neon/Neon-gh && webpack --config webpack.pages-config.js && cp -R assets src/workers dist/Neon/Neon-gh",
     "dev": "webpack serve --config webpack.dev.config.js",
-    "doc": "typedoc --out ./doc --mode modules ./src",
+    "doc": "typedoc",
     "cypress:open": "cypress open",
     "cypress:test": "cypress run",
     "test": "cypress open",
@@ -60,6 +60,19 @@
     ],
     "testEnvironment": "jsdom"
   },
+  "typedocOptions": {
+    "entryPoints": [
+      "./src"
+    ],
+    "entryPointStrategy": "expand",
+    "exclude": [
+      "./src/workers/**"
+    ],
+    "out": "./doc",
+    "compilerOptions": {
+      "skipLibCheck": true
+    }
+  },
   "dependencies": {
     "d3": "^7.9.2",
     "debug": "^4.3.4",
@@ -72,22 +85,22 @@
     "vkbeautify": "^0.99.3"
   },
   "devDependencies": {
+    "@stylistic/eslint-plugin": "^6.1.2",
     "@types/d3": "^7.4.3",
     "@types/diva.js": "^6.0.1",
     "@types/jest": "^30.0.0",
     "@types/pouchdb": "^6.4.0",
-    "@typescript-eslint/eslint-plugin": "^3.8.0",
-    "@typescript-eslint/parser": "^3.8.0",
     "cypress": "15.21.2",
-    "eslint": "^7.6.0",
+    "eslint": "^10.17.0",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
     "pouchdb-adapter-memory": "^9.0.0",
     "pouchdb-core": "^9.0.0",
     "ts-jest": "^29.4.15",
     "ts-loader": "^9.6.2",
-    "typedoc": "^0.18.0",
+    "typedoc": "^0.28.20",
     "typescript": "~5.9.3",
+    "typescript-eslint": "^8.79.0",
     "webpack": "^5.114.4",
     "webpack-cli": "^8.0.0",
     "webpack-dev-server": "^6.4.1"

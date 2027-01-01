@@ -1,5 +1,3 @@
-/* eslint-env jest */
-
 import * as ConvertMei from '../src/utils/ConvertMei';
 
 import * as fs from 'fs';

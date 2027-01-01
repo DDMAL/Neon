@@ -1,6 +1,6 @@
 import { VerovioMessage, VerovioResponse } from '../src/Types';
 // CommonJS bundle without a default export
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const verovio = require('../assets/js/verovio-toolkit-wasm.js');
 
 /**
