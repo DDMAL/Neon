@@ -196,6 +196,36 @@ describe('insert, delete, undo and redo', () => {
   });
 });
 
+describe('revert', () => {
+  it('asks once; Cancel keeps the saved edit, OK restores the page', () => {
+    let asked = 0;
+    let answer = false;
+    cy.on('window:confirm', () => {
+      asked++;
+      return answer;
+    });
+    count('.nc').then((original) => {
+      cy.clickAndExpectClass('#selBySyllable', 'is-active');
+      cy.get('.syllable .nc use').first().click({ force: true });
+      cy.get('#delete').click();
+      cy.get('.nc').should('have.length.lessThan', original);
+      cy.get('#save').click({ force: true });
+      cy.contains('.neon-notification-success', 'Saved').should('exist');
+
+      count('.nc').then((edited) => {
+        cy.get('#revert').click({ force: true });
+        cy.then(() => expect(asked, 'questions asked').to.equal(1));
+        cy.get('.nc').should('have.length', edited);
+
+        cy.then(() => (answer = true));
+        cy.get('#revert').click({ force: true });
+        cy.get('.nc', { timeout: 15000 }).should('have.length', original);
+        cy.then(() => expect(asked, 'questions asked').to.equal(2));
+      });
+    });
+  });
+});
+
 describe('text, info and export', () => {
   it('edit syllable text: shown on the page and written to the MEI', () => {
     cy.get('#displayText').click({ force: true });

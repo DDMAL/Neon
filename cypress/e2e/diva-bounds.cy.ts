@@ -16,14 +16,21 @@
  * Verovio worker is recorded, and the re-rendered staff (drawn by Verovio
  * from the edited MEI) is compared.
  */
-import { clearNeonDb, readMei, staffZone } from '../support/neon-mei';
+import {
+  clearNeonDb,
+  downloadMei,
+  readMei,
+  staffZone,
+} from '../support/neon-mei';
 
 type EditMessage = { action: string; editorAction: unknown };
 
-function openDiva(): void {
-  cy.intercept('GET', '**/samples/manifests/diva-test.jsonld', {
-    fixture: 'diva/neon-manifest.json',
-  });
+function openDiva(manifest?: object): void {
+  cy.intercept(
+    'GET',
+    '**/samples/manifests/diva-test.jsonld',
+    manifest ? { body: manifest } : { fixture: 'diva/neon-manifest.json' },
+  );
   cy.intercept('GET', '**/__diva__/manifest.json', {
     fixture: 'diva/iiif-manifest.json',
     headers: { 'content-type': 'application/json' },
@@ -118,11 +125,15 @@ function lineStart(d: string): [number, number] {
   return [Number(x), Number(y)];
 }
 
-/** Scroll to the last page and wait until it is the one being edited. */
-function goToSecondPage(): void {
+function scrollToSecondPage(): void {
   cy.get('.diva-viewport').then(($viewport) => {
     $viewport[0].scrollTop = $viewport[0].scrollHeight;
   });
+}
+
+/** Scroll to the last page and wait until it is the one being edited. */
+function goToSecondPage(): void {
+  scrollToSecondPage();
   cy.get('#neon-container-1.active-page .staff', { timeout: 15000 }).should(
     'exist',
   );
@@ -288,7 +299,7 @@ describe('Diva: editing handles and drag bounds', () => {
   });
 });
 
-describe('Diva: File menu', () => {
+describe('Diva: File and MEI Actions menus', () => {
   beforeEach(() => {
     clearNeonDb();
     openDiva();
@@ -340,7 +351,76 @@ describe('Diva: File menu', () => {
           });
         });
       });
-    cy.get('#getmei').should('have.attr', 'download').and('match', /\.mei$/);
+  });
+
+  it('Download MEI gives the page on screen, even before it has loaded', () => {
+    const ncIds = (mei: Document) =>
+      Array.from(mei.getElementsByTagName('nc')).map((nc) =>
+        nc.getAttribute('xml:id'),
+      );
+    downloadMei().then((first) => {
+      expect(first.name).to.match(/001r\.mei$/);
+      scrollToSecondPage();
+      // Page 2 is on screen now; Neon loads it half a second later.
+      cy.get('#neon-container-0').should('not.have.class', 'active-page');
+      cy.get('#neon-container-1').should('not.exist');
+      downloadMei().then((second) => {
+        expect(second.name).to.match(/002r\.mei$/);
+        expect(
+          ncIds(second.mei).includes(ncIds(first.mei)[0]),
+          'page 1 notes',
+        ).to.equal(false);
+        cy.get('#neon-container-1.active-page .nc', { timeout: 15000 })
+          .should('exist')
+          .first()
+          .invoke('attr', 'id')
+          .then((id) => {
+            expect(ncIds(second.mei).includes(id), 'page 2 notes').to.equal(true);
+          });
+      });
+    });
+  });
+
+  it('Download MEI says so when the page has no MEI', () => {
+    cy.fixture('diva/neon-manifest.json').then((manifest) => {
+      manifest.mei_annotations.pop();
+      openDiva(manifest);
+    });
+    downloadMei().then((first) => expect(first.name).to.match(/001r\.mei$/));
+    scrollToSecondPage();
+    cy.get('#validation_status').should('have.text', 'No MEI');
+    cy.get('#getmei').click({ force: true });
+    cy.contains('This page has no MEI to download').should('exist');
+    // Still only the download of page 1
+    cy.window().its('__downloads').should('have.length', 1);
+  });
+
+  it('Revert asks once; Cancel keeps the saved edit, OK restores the page', () => {
+    let asked = 0;
+    let answer = false;
+    cy.on('window:confirm', () => {
+      asked++;
+      return answer;
+    });
+    firstLine().then((original) => {
+      moveFirstStaff().then((moved) => {
+        cy.get('#save').click({ force: true });
+        cy.contains('.neon-notification-success', 'Saved').should('exist');
+
+        cy.get('#revert').click({ force: true });
+        cy.then(() => expect(asked, 'questions asked').to.equal(1));
+        firstLine().should('equal', moved);
+
+        cy.then(() => (answer = true));
+        cy.get('#revert').click({ force: true });
+        cy.get('.active-page .staff path:first', { timeout: 30000 }).should(
+          'have.attr',
+          'd',
+          original,
+        );
+        cy.then(() => expect(asked, 'questions asked').to.equal(2));
+      });
+    });
   });
 });
 

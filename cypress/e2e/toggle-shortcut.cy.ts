@@ -7,6 +7,7 @@
  * success notification alone. Notifications are only used as a point to wait
  * for before reading the result.
  */
+import { readMei } from '../support/neon-mei';
 
 type Notation = {
   name: string;
@@ -61,32 +62,6 @@ function clearNeonDb(whilePageOpen = false): void {
             : reject(new Error('Neon database is still open'));
       }),
   );
-}
-
-/** Read the current page's MEI through the "Download MEI" link. */
-function readMei(): Cypress.Chainable<Document> {
-  // The href holds the whole page as base64; keep it out of the command log,
-  // which otherwise slows the runner down badly.
-  cy.get('#getmei', { log: false }).then(($link) => {
-    const link = $link[0];
-    link.setAttribute('href', '#');
-    // Keep the click from actually downloading or navigating.
-    link.addEventListener('click', (e) => e.preventDefault(), { once: true });
-    link.dispatchEvent(
-      new MouseEvent('click', { bubbles: true, cancelable: true }),
-    );
-  });
-  cy.log('read MEI');
-  return cy
-    .get('#getmei', { log: false })
-    .should(($link) => {
-      const ready = ($link.attr('href') ?? '').startsWith('data:');
-      expect(ready, 'MEI export ready').to.equal(true);
-    })
-    .then(($link) => {
-      const base64 = $link.attr('href').split(',')[1];
-      return new DOMParser().parseFromString(atob(base64), 'text/xml');
-    });
 }
 
 function findNc(doc: Document, id: string): Element {

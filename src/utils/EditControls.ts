@@ -6,6 +6,19 @@ import { getSettings } from './LocalSettings';
 import { meiToDataUri } from './MeiDataUri';
 
 /**
+ * Have the browser save a file.
+ * @param href - Content of the file, as a data URI.
+ */
+function downloadFile(href: string, filename: string): void {
+  const link = document.createElement('a');
+  link.href = href;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+/**
  * Set top navbar event listeners.
  */
 export function initNavbar(neonView: NeonView): void {
@@ -35,29 +48,37 @@ export function initNavbar(neonView: NeonView): void {
 
   document.getElementById('export').addEventListener('click', () => {
     neonView.export().then((manifest) => {
-      const link: HTMLAnchorElement = document.createElement('a');
-      link.href = manifest as string;
-      link.download = neonView.name + '.jsonld';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
+      downloadFile(manifest as string, neonView.name + '.jsonld');
       Notification.queueNotification('Saved', 'success');
     });
   });
 
-  // Download link for MEI
-  // Is an actual file with a valid URI except in local mode where it must be generated.
-  document.getElementById('getmei').addEventListener('click', () => {
+  // Download the MEI of the page on screen
+  document.getElementById('getmei').addEventListener('click', (evt) => {
+    // In Diva the page may still be loading. Following the link right away
+    // would download the previous page, so wait for this one instead.
+    evt.preventDefault();
     const uri = neonView.view.getCurrentPageURI();
-    neonView.getPageMEI(uri).then((mei) => {
-      const data = meiToDataUri(
-        convertToNeon(mei, getSettings().notationType),
-      );
-      document.getElementById('getmei').setAttribute('href', data);
-      document
-        .getElementById('getmei')
-        .setAttribute('download', neonView.view.getPageName() + '.mei');
-    });
+    const filename = neonView.view.getPageName() + '.mei';
+    neonView
+      .getPageMEI(uri)
+      .then((mei) => {
+        const data = meiToDataUri(
+          convertToNeon(mei, getSettings().notationType),
+        );
+        downloadFile(data, filename);
+      })
+      .catch((err) => {
+        if (err.name === 'missing_mei') {
+          Notification.queueNotification(
+            'This page has no MEI to download',
+            'warning',
+          );
+        } else {
+          console.error(err);
+          Notification.queueNotification('Failed to download the MEI', 'error');
+        }
+      });
   });
 
   /* "MEI ACTIONS" menu */
@@ -574,19 +595,6 @@ export function initNavbar(neonView: NeonView): void {
         }
       });
     });
-
-  // Event listener for "Revert" button inside "MEI Actions" dropdown
-  document.getElementById('revert').addEventListener('click', function () {
-    if (
-      window.confirm(
-        'Reverting will cause all changes to be lost. Press OK to continue.',
-      )
-    ) {
-      neonView.deleteDb().then(() => {
-        window.location.reload();
-      });
-    }
-  });
 
   /* "VIEW" menu */
 

@@ -81,14 +81,17 @@ function clearNotification(currentId: string): void {
  * @param notification - Notification to display.
  */
 function displayNotification(notification: Notification): void {
-  // Not sure what it does, maybe related to rodan/neon
+  // Show one mode message at a time: a new one replaces the last one
   if (notification.isModeMessage) {
-    if (currentModeMessage === null) {
-      currentModeMessage = notification;
-    } else {
+    if (currentModeMessage !== null) {
       window.clearTimeout(currentModeMessage.timeoutID);
-      return;
+      clearNotification(currentModeMessage.getId());
+      const index = notifications.indexOf(currentModeMessage);
+      if (index !== -1) {
+        notifications.splice(index, 1);
+      }
     }
+    currentModeMessage = notification;
   }
 
   // Remove the top notification if exceeds maxmimum
