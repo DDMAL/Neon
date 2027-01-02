@@ -9,7 +9,7 @@ import DragHandler from './DragHandler';
 
 import * as d3 from 'd3';
 import { EditorAction, ResizeAction } from '../Types';
-import { isOutOfSVGBounds } from './Coordinates';
+import { D3Drag, getDragPointer, isOutOfSVGBounds } from './Coordinates';
 import { queueNotification } from './Notification';
 import {
   applyHandleSizes,
@@ -316,8 +316,8 @@ export function resize(
       initialLry = lry;
     }
 
-    function resizeDrag(): void {
-      const currentPoint = d3.mouse(this);
+    function resizeDrag(this: Element, event: D3Drag): void {
+      const currentPoint = getDragPointer(event, this);
       switch (PointNames[whichPoint]) {
         case PointNames.TopLeft:
           ulx = currentPoint[0];
@@ -423,17 +423,17 @@ export function resize(
     }
 
     // ROTATE
-    function rotateStart(): void {
-      const which = d3.event.sourceEvent.target.id;
-      initialY = d3.mouse(this)[1];
+    function rotateStart(this: Element, event: D3Drag): void {
+      const which = event.sourceEvent.target.id;
+      initialY = getDragPointer(event, this)[1];
       initialLry = lry;
       initialUly = uly;
       initialRectY = which === 'rotateRight' ? lry : uly;
       initialRotate = rotate;
     }
 
-    function rotateDragLeft(): void {
-      const currentY = d3.mouse(this)[1];
+    function rotateDragLeft(this: Element, event: D3Drag): void {
+      const currentY = getDragPointer(event, this)[1];
       const temp = currentY - initialY;
       const tempRotate = initialRotate - Math.atan(temp / polyLen);
       if (tempRotate > -0.2 && tempRotate < 0.2) {
@@ -458,8 +458,8 @@ export function resize(
       redraw();
     }
 
-    function rotateDragRight(): void {
-      const currentY = d3.mouse(this)[1];
+    function rotateDragRight(this: Element, event: D3Drag): void {
+      const currentY = getDragPointer(event, this)[1];
       const temp = currentY - initialY;
       const tempRotate = initialRotate + Math.atan(temp / polyLen);
       if (tempRotate > -0.2 && tempRotate < 0.2) {

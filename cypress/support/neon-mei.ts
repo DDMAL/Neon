@@ -19,25 +19,56 @@ export function clearNeonDb(whilePageOpen = false): void {
   );
 }
 
-/** Read the current page's MEI through the "Download MEI" link. */
-export function readMei(): Cypress.Chainable<Document> {
-  cy.get('#getmei', { log: false }).then(($link) => {
-    const link = $link[0];
-    link.setAttribute('href', '#');
-    link.addEventListener('click', (e) => e.preventDefault(), { once: true });
-    link.dispatchEvent(
-      new MouseEvent('click', { bubbles: true, cancelable: true }),
-    );
+type Download = { name: string; mei: Document };
+type DownloadWindow = Cypress.AUTWindow & {
+  __downloads?: { name: string; href: string }[];
+};
+
+/**
+ * Click "Download MEI" and read the file the browser would have saved.
+ *
+ * The click that starts a download is caught on the window, after Neon's own
+ * listeners, so nothing is written to disk. The href holds the whole page as
+ * base64; keep it out of the command log, which slows the runner down badly.
+ */
+export function downloadMei(): Cypress.Chainable<Download> {
+  cy.window({ log: false }).then((win: DownloadWindow) => {
+    if (!win.__downloads) {
+      win.addEventListener('click', (e) => {
+        const link = (e.target as Element).closest('a');
+        if (!link?.href.startsWith('data:') || e.defaultPrevented) return;
+        e.preventDefault();
+        win.__downloads.push({ name: link.download, href: link.href });
+      });
+    }
+    win.__downloads = [];
+    win.document
+      .getElementById('getmei')
+      .dispatchEvent(
+        new win.MouseEvent('click', { bubbles: true, cancelable: true }),
+      );
   });
   return cy
-    .get('#getmei', { log: false, timeout: 15000 })
-    .should(($link) => {
-      expect(($link.attr('href') ?? '').startsWith('data:')).to.equal(true);
+    .window({ log: false, timeout: 15000 })
+    .should((win: DownloadWindow) => {
+      expect(win.__downloads.length, 'files downloaded').to.equal(1);
     })
-    .then(($link) => {
-      const base64 = $link.attr('href').split(',')[1];
-      return new DOMParser().parseFromString(atob(base64), 'text/xml');
+    .then((win: DownloadWindow) => {
+      const { name, href } = win.__downloads[0];
+      const bytes = Uint8Array.from(atob(href.split(',')[1]), (c) =>
+        c.charCodeAt(0),
+      );
+      const mei = new DOMParser().parseFromString(
+        new TextDecoder().decode(bytes),
+        'text/xml',
+      );
+      return { name, mei };
     });
+}
+
+/** Read the current page's MEI through "Download MEI". */
+export function readMei(): Cypress.Chainable<Document> {
+  return downloadMei().then(({ mei }) => mei);
 }
 
 /**

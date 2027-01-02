@@ -246,9 +246,9 @@ class SingleView implements ViewInterface {
       }
     });
 
-    d3.select('#container').on('touchstart', () => {
-      if (d3.event.touches.length === 2) {
-        this.displayPanel.zoomHandler.startDrag();
+    d3.select('#container').on('touchstart', (event: TouchEvent) => {
+      if (event.touches.length === 2) {
+        this.displayPanel.zoomHandler.startDrag(event);
         d3.select('#container').on(
           'touchmove',
           this.displayPanel.zoomHandler.dragging.bind(

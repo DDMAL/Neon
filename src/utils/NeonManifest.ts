@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-var-requires */
+/* eslint-disable @typescript-eslint/no-require-imports */
 import { NeonManifest } from '../Types';
 const NeonSchema = require('./manifest/NeonSchema.json');
 const NeonContext = require('./manifest/context.json');

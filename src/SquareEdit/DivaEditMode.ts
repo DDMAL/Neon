@@ -15,6 +15,7 @@ import DragHandler from '../utils/DragHandler';
 import { NeumeEditInterface } from '../Interfaces';
 import * as Contents from './Contents';
 import { undoRedoPanel } from '../utils/EditContents';
+import { initNavbar } from '../utils/EditControls';
 import { getSettings } from '../utils/LocalSettings';
 import { UserType } from '../Types';
 
@@ -28,6 +29,7 @@ class DivaEdit implements NeumeEditInterface {
   }
 
   initEditMode(): void {
+    initNavbar(this.neonView);
     document.getElementById('insert_controls').innerHTML +=
       Contents.insertControlsPanel;
     document.getElementById('edit_controls').innerHTML +=

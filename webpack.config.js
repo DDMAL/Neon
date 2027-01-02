@@ -1,7 +1,6 @@
 const path = require('path');
 const webpack = require('webpack');
 const childProcess = require('child_process');
-const HardSourceWebpackPlugin = require('hard-source-webpack-plugin');
 
 let commitHash = childProcess.execSync('git rev-parse --short HEAD').toString();
 
@@ -17,8 +16,9 @@ module.exports = {
     publicPath: '/',
     filename: '[name].js',
   },
-  node: {
-    fs: 'empty',
+  cache: {
+    type: 'filesystem',
+    buildDependencies: { config: [__filename] },
   },
   devtool: 'inline-source-map',
   module: {
@@ -27,15 +27,6 @@ module.exports = {
         test: /\.tsx?$/,
         use: ['ts-loader'],
         exclude: /node_modules/,
-      },
-      {
-        test: /Worker\.js$/,
-        use: [
-          {
-            loader: 'worker-loader',
-            options: { publicPath: '/Neon-gh/' },
-          },
-        ],
       },
     ],
   },
@@ -46,7 +37,6 @@ module.exports = {
     d3: 'd3',
   },
   plugins: [
-    new HardSourceWebpackPlugin(),
     new webpack.DefinePlugin({
       __LINK_LOCATION__: JSON.stringify('/'),
       __NEON_VERSION__: JSON.stringify(commitHash),

@@ -289,7 +289,7 @@ class InsertHandler {
     }
 
     const container = document.querySelector(
-      '.active-page > .definition-scale',
+      '.active-page .definition-scale',
     );
 
     if (this.firstClick) {

@@ -14,7 +14,13 @@ import { InfoInterface } from '../Interfaces';
 import ZoomHandler from '../SingleView/Zoom';
 
 import * as d3 from 'd3';
-import { BBox, getStaffByCoords, Point } from './Coordinates';
+import {
+  BBox,
+  D3Drag,
+  getDragPointer,
+  getStaffByCoords,
+  Point,
+} from './Coordinates';
 
 let dragHandler: DragHandler,
   neonView: NeonView,
@@ -451,25 +457,25 @@ export function dragSelect(selector: string): void {
       .attr('fill', 'none');
   }
 
-  function selStart(): void {
+  function selStart(this: Element, event: D3Drag): void {
     if (!neonView) return;
     const userMode = neonView.getUserMode();
     if (
-      d3.event.sourceEvent.target.nodeName !== 'use' &&
+      event.sourceEvent.target.nodeName !== 'use' &&
       userMode !== 'insert' &&
-      d3.event.sourceEvent.target.nodeName !== 'rect'
+      event.sourceEvent.target.nodeName !== 'rect'
     ) {
-      if (!d3.event.sourceEvent.shiftKey) {
+      if (!event.sourceEvent.shiftKey) {
         // If not holding down shift key to pan
         if (
           !document
             .getElementById('selByStaff')
             .classList.contains('is-active') ||
-          pointNotInStaff(d3.mouse(this))
+          pointNotInStaff(getDragPointer(event, this))
         ) {
           unselect();
           dragSelecting = true;
-          const initialP = d3.mouse(this);
+          const initialP = getDragPointer(event, this);
           initialX = initialP[0];
           initialY = initialP[1];
           initRect(initialX, initialY);
@@ -477,13 +483,13 @@ export function dragSelect(selector: string): void {
       } else {
         panning = true;
         if (zoomHandler !== undefined) {
-          zoomHandler.startDrag();
+          zoomHandler.startDrag(event);
         }
       }
-    } else if (d3.event.sourceEvent.shiftKey) {
+    } else if (event.sourceEvent.shiftKey) {
       panning = true;
       if (zoomHandler !== undefined) {
-        zoomHandler.startDrag();
+        zoomHandler.startDrag(event);
       }
     }
   }
@@ -522,9 +528,9 @@ export function dragSelect(selector: string): void {
     return Array.from(document.querySelectorAll(selector + ' use'));
   }
 
-  function selecting(): void {
+  function selecting(this: Element, event: D3Drag): void {
     if (!panning && dragSelecting) {
-      const currentPt = d3.mouse(this);
+      const currentPt = getDragPointer(event, this);
       const curX = currentPt[0];
       const curY = currentPt[1];
 
@@ -536,7 +542,7 @@ export function dragSelect(selector: string): void {
       updateRect(newX, newY, width, height);
     } else if (panning) {
       if (zoomHandler !== undefined) {
-        zoomHandler.dragging();
+        zoomHandler.dragging(event);
       }
     }
   }

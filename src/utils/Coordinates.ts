@@ -1,9 +1,28 @@
+import * as d3 from 'd3';
 import { getStaffBBox } from './SelectTools';
 import { isHandle } from './EditHandles';
 
 export interface Point {
   x: number;
   y: number;
+}
+
+/** The event a d3 drag behaviour passes to its listeners. */
+export type D3Drag = d3.D3DragEvent<Element, unknown, unknown>;
+
+/**
+ * Position of a d3 drag event relative to `node`. For touches this is the
+ * finger that moved, which `d3.pointer` does not work out itself.
+ */
+export function getDragPointer(
+  event: D3Drag,
+  node: Element,
+): [number, number] {
+  const source: MouseEvent | TouchEvent = event.sourceEvent;
+  return d3.pointer(
+    'changedTouches' in source ? source.changedTouches[0] : source,
+    node,
+  );
 }
 
 export interface BBox {
@@ -16,11 +35,14 @@ export interface BBox {
 /**
  * Get SVG relative coordinates given clientX and clientY
  * Source: https://stackoverflow.com/questions/29261304
+ *
+ * The page SVG is a child of `.active-page` in SingleView but two levels down
+ * in DivaView (see `getPageSize`), hence the descendant selector.
  */
 export function getSVGRelCoords(clientX: number, clientY: number): Point {
   const pt = new DOMPoint(clientX, clientY);
   const svg = document.querySelector<SVGSVGElement>(
-    '.active-page > .definition-scale',
+    '.active-page .definition-scale',
   );
   const pageMargin = svg.querySelector<SVGGElement>('.page-margin');
 
@@ -38,7 +60,11 @@ export function getSVGRelCoords(clientX: number, clientY: number): Point {
  * based on its staff lines, instead of the SVG element itself.
  */
 export function getStaffIdByCoords(clientX: number, clientY: number): string {
-  const staves = Array.from(document.querySelectorAll<SVGGElement>('.staff'));
+  // Only the active page: DivaView keeps other pages in the DOM, and their
+  // staves use the same coordinate range.
+  const staves = Array.from(
+    document.querySelectorAll<SVGGElement>('.active-page .staff'),
+  );
   const staffBBoxes = staves.map((staff) => getStaffBBox(staff));
 
   // find the staff that the cursor is inside

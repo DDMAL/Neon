@@ -573,7 +573,12 @@ describe('small page: staff drag bounds ignore editing handles (#1409)', () => {
       const start = staffZone(initial, id);
       // Before #1409 the left diamond sat 130 units left of the staff
       // (x = 62 - 130 < 0 here), so every move of this staff was refused.
+      const line = Cypress.$('.staff path').first().attr('d');
       dragStaffByUnits(20, 0);
+      // Read the MEI only once the edit is in: the staff is then redrawn.
+      cy.get('.staff path', { timeout: 15000 })
+        .first()
+        .should('not.have.attr', 'd', line);
       cy.contains('Drag action failed').should('not.exist');
       readMei().then((after) => {
         const end = staffZone(after, id);
