@@ -64,7 +64,8 @@ describe('Accented text', () => {
             ? JSON.parse(response.body)
             : response.body;
         const mei = body.replace('>he</syl>', '>heæ</syl>');
-        expect(mei).to.not.equal(body);
+        // Not expect(mei): strings this size freeze the runner.
+        expect(mei !== body, 'text replaced').to.equal(true);
         // What the old Save stored.
         manifest.mei_annotations[0].body =
           'data:application/mei+xml;base64,' + btoa(mei);

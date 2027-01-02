@@ -75,9 +75,10 @@ function mouseDrag(
   win.dispatchEvent(at('mouseup', dx, dy));
 }
 
+/** A touch event with `points` as the fingers that touch, move or lift. */
 function touch(
   win: Cypress.AUTWindow,
-  type: string,
+  type: 'touchstart' | 'touchmove' | 'touchend',
   points: [number, number][],
 ): void {
   const target = win.document.querySelector('#svg_group');
@@ -92,12 +93,14 @@ function touch(
         clientY: y,
       }),
   );
+  // Lifted fingers are no longer on the screen.
+  const onScreen = type === 'touchend' ? [] : touches;
   target.dispatchEvent(
     new win.TouchEvent(type, {
       bubbles: true,
       cancelable: true,
-      touches,
-      targetTouches: touches,
+      touches: onScreen,
+      targetTouches: onScreen,
       changedTouches: touches,
     }),
   );
@@ -159,7 +162,7 @@ describe('pan and zoom gestures', () => {
     cy.get('.selected').should('not.exist');
   });
 
-  it('two fingers: pan the page; one finger does not', () => {
+  it('two fingers: pan the page, until they lift', () => {
     expectPan(
       (win) => {
         touch(win, 'touchstart', [
@@ -170,7 +173,10 @@ describe('pan and zoom gestures', () => {
           [340, 320],
           [390, 320],
         ]);
-        touch(win, 'touchend', []);
+        touch(win, 'touchend', [
+          [340, 320],
+          [390, 320],
+        ]);
       },
       -40,
       -20,
@@ -181,6 +187,18 @@ describe('pan and zoom gestures', () => {
           [500, 500],
           [550, 500],
         ]);
+      },
+      0,
+      0,
+    );
+  });
+
+  it('one finger: does not pan the page', () => {
+    expectPan(
+      (win) => {
+        touch(win, 'touchstart', [[300, 300]]);
+        touch(win, 'touchmove', [[340, 320]]);
+        touch(win, 'touchend', [[340, 320]]);
       },
       0,
       0,
